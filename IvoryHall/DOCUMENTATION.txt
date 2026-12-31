@@ -1,0 +1,348 @@
+IVORYHALL / CINEBOOK - IMPLEMENTATION DOCUMENTATION (non-functional reference file)
+=================================================================================
+This .txt file is documentation only. It is not loaded, parsed or executed by
+either the Swing application or the web page.
+
+Contents
+  1. Data structures
+  2. Data types
+  3. Sort and search types
+  4. Methods (by class)
+  5. MVC architecture and data flow
+  6. Files
+
+
+1. DATA STRUCTURES
+------------------
+Swing application (Java):
+- ArrayList<Movie> (DataStore.movies)
+    Resizable array / dynamic list holding the movie catalogue. Temporary copies
+    are made in CinemaController for searching and sorting so the master list
+    order is preserved.
+- LinkedList<String[]> (DataStore.bookings)
+    Doubly-linked node list of booking records. Each node stores a String[5]:
+    [0] username, [1] movieId, [2] seats, [3] booking date (YYYY-MM-DD),
+    [4] total price. Chosen because bookings are frequently inserted and removed
+    (booking creation, update and cancellation in editBooking()).
+- ArrayList<String[]> (DataStore.users)
+    Dynamic list of user records: [0] username, [1] password, [2] role
+    ("admin" or "customer"). Loaded from data/users.csv; new session accounts
+    are appended at runtime.
+- String[] fixed-size records
+    Used for user rows, booking rows, CSV rows (DataStore.read / save /
+    saveBookings), movie form values and login credentials.
+- ArrayList<String>, ArrayList<Integer> (CinemaController.editBooking,
+  DataStore.read / save / saveBookings)
+    Parallel lists of booking display labels, movie IDs and seat counts passed
+    to BookingDialog; CSV lines collected before writing to disk.
+- DefaultTableModel (CinemaView.table)
+    Mutable 2D table model backing JTable; rows are cleared and re-added on every
+    show(List<Movie>) call. Cells are non-editable.
+- DefaultListModel<String> (BookingDialog.items)
+    Backing model for the JList of the current user's bookings; supports
+    selection for Update and Delete.
+- SpinnerNumberModel (Theme.seats, BookingDialog.editChoice)
+    Bounds the seat count to 1..10 with step 1.
+- Comparator<Movie> (CinemaController)
+    Functional sorting strategy passed to insertionSort(): by price, by date,
+    by lowercase title, or reversed for descending order.
+- JComboBox<String> (BookingDialog.editChoice)
+    Dropdown list of movie titles for changing the booked showtime.
+- GridBagLayout / BorderLayout / BoxLayout / FlowLayout / GridLayout
+    Layout structures used for the UI.
+
+Web prototype (JavaScript, in-memory only):
+- movies: Array of plain objects { title, description, genre, date, price }
+  parsed from movies.csv.
+- Derived arrays from Array.prototype.filter() and Array.prototype.sort().
+- FormData for the admin "Add movie" form.
+- Scalar state: sold, bookingRevenue, admin, confirmAction, toastTimer.
+
+
+2. DATA TYPES
+-------------
+Java primitives:
+    int       movie id, seat count, table row/column indexes, drag offsets
+    double    ticket price, booking total
+    boolean   isAdmin, ascending, approved, createAccount, over, enabled flags
+
+Java reference types:
+    String                  titles, descriptions, genres, usernames, passwords,
+                            dates, CSV lines, labels, error messages
+    LocalDate               movie show date, booking date (java.time)
+    Movie                   model entity with public final fields
+    Path / Paths / Files    data folder location and CSV file I/O
+    List / ArrayList / LinkedList / Collections
+    Comparator<Movie>       comparison logic for sorting
+    IOException, DateTimeParseException, NumberFormatException
+    Color, Font, Insets, Dimension, GridBagConstraints, Cursor, GradientPaint
+    Component, Frame, JComponent, JPanel, JFrame, JDialog, JTable, JList,
+    JComboBox, JSpinner, JScrollPane, JTextField, JPasswordField, JLabel,
+    JButton, JOptionPane, DefaultTableModel, DefaultListModel
+
+Nested / custom types:
+    Theme.ButtonStyle enum      PRIMARY, SECONDARY, DANGER, GHOST
+    BookingDialog.Action enum   UPDATE, DELETE
+    LoginDialog.Credentials     username, password, createAccount
+    BookingDialog.Result        action, index, movieId, seats
+    Theme.Banner, Theme.Card, Theme.RoundButton, Theme.RoundField,
+    Theme.RoundPasswordField, Theme.Badge
+
+Web JavaScript types:
+    string, number, boolean, object, array, function, null, undefined, Promise
+
+
+3. SORT AND SEARCH TYPES
+------------------------
+Implemented in CinemaController (Swing):
+- Insertion Sort - insertionSort(List<Movie>, Comparator<Movie>)
+    O(n^2) stable in-place sort implemented manually. Used for:
+      * Sort by price  - Comparator.comparingDouble(m -> m.price)
+      * Sort by date   - Comparator.comparing(m -> m.date)
+      * Pre-sorting by lowercase title for binary search
+    Each click on Price or Date toggles the `ascending` flag and uses `order`
+    or `order.reversed()`, so the same button repeats as ascending/descending.
+- Binary Search - binarySearch()
+    O(log n) exact-title search on a list first sorted by insertionSort using
+    m.title.toLowerCase(); classic low/mid/high divide-and-conquer.
+- Linear Search - linearSearch()
+    O(n) scan through DataStore.movies with a case-insensitive partial match
+    over "title + description + date" using String.contains().
+
+Implemented in web/script.js:
+- Array.prototype.sort(): title (A-Z, localeCompare), price (numeric ascending),
+  date (soonest first, localeCompare).
+- Linear filter search: case-insensitive partial match on title, description,
+  date using String.includes().
+
+
+4. METHODS
+----------
+Main
+- main(String[] args)
+    Schedules new CinemaController(new CinemaView()).start() on the Swing EDT.
+
+model.Movie
+- Movie(int id, String title, String description, String genre,
+        LocalDate date, double price)
+    Immutable record constructor.
+- toCsv()
+    Returns "id,title,description,genre,date,price".
+
+model.DataStore
+- findFolder()
+    Probes "../data", "data", "IvoryHall/data", "CineBook/data" for movies.csv
+    so the app works from different working directories.
+- read(String file)
+    Reads a CSV file, skips the header row, splits each line on "," and returns
+    List<String[]>.
+- load()
+    Populates movies, users and bookings from movies.csv, users.csv and
+    bookings.csv.
+- save()
+    Writes movies.csv with header and one Movie.toCsv() line per movie.
+- saveBookings()
+    Writes bookings.csv with header "user,movieId,seats,date,total" and one
+    comma-joined String[] per booking. Called after book, update and delete.
+
+controller.CinemaController
+- CinemaController(CinemaView view)       Stores view, creates DataStore.
+- start()                                 load(), login(), wire listeners, show().
+- login()                                 Loop: sign in or create session
+                                          customer account; validates empty
+                                          fields and commas; sets view.setRole().
+- findUser(String name)                   Linear search through data.users.
+- show(List<Movie> list)                  Clears and repopulates view.table,
+                                          updates movie count, summary text and
+                                          My bookings panel for customers.
+- movieTitle(int id)                      Looks up a movie title by id, falls
+                                          back to "Movie #id".
+- myBookingsText()                        Formats all bookings of the logged-in
+                                          user into the My bookings text area.
+- linearSearch()                          Partial search; calls show() and
+                                          view.setSortHint().
+- binarySearch()                          Insertion-sorts a copy by title then
+                                          binary-searches for an exact title.
+- insertionSort(List<Movie>, Comparator<Movie>)
+                                          Manual insertion sort implementation.
+- sort(Comparator<Movie> order, String label)
+                                          Toggles ascending/descending, sorts a
+                                          copy, shows it and sets the sort hint.
+- selected()                              Returns the Movie matching the
+                                          selected table row, or shows an error.
+- book()                                  Selected movie -> Theme.seats dialog
+                                          (1-10) -> adds String[] booking ->
+                                          saveBookingChanges() -> show().
+- editBooking()                           Collects current user's bookings into
+                                          parallel labels / movieIds /
+                                          seatCounts lists, opens
+                                          BookingDialog.prompt(), then applies
+                                          UPDATE (movie id, seats, total) or
+                                          DELETE (removes from data.bookings),
+                                          persists via saveBookingChanges() and
+                                          refreshes show().
+- saveBookingChanges()                    Calls data.saveBookings() and reports
+                                          errors; returns success boolean.
+- saveMovie(Movie old)                    Admin add/update form via
+                                          Theme.movieForm(); validates required
+                                          fields, no commas, date within the
+                                          next year, non-negative price; updates
+                                          or assigns next id; calls save().
+- delete()                                Admin delete selected movie after
+                                          Theme.confirm(); calls save().
+- save()                                  data.save() + message + show().
+- message(String) / error(String)         Theme.message / Theme.error wrappers.
+
+view.CinemaView (extends JFrame)
+- CinemaView()                            Sets LookAndFeel, Theme.install(),
+                                          assembles banner/content/footer.
+- buildBanner()                           Brand, tagline, role badge.
+- buildContent()                          Welcome, find row, movie table, actions.
+- buildWelcome()                          Summary card.
+- buildMyBookings()                       "My bookings" card + JTextArea.
+- buildSearch()                           Search field, Search / Exact title /
+                                          Price / Date buttons, sort hint.
+- buildMovies()                           "Now Showing" card and table scroll.
+- configureTable()                        Column widths, selection mode,
+                                          alternating row and genre badge
+                                          renderers, header renderer.
+- buildActions()                          Book tickets, Edit booking, and
+                                          admin divider / Add / Update / Delete.
+- buildFooter()                           Status label and edition credit.
+- setMovieCount(int) / setMyBookings(String) / setSortHint(String) /
+  setStatus(String)                       View update methods called by controller.
+- setRole(boolean admin)                  Toggles book/editBooking/myBookings
+                                          for customers and add/edit/delete/
+                                          divider for admins; updates badge
+                                          and status hint.
+
+view.LoginDialog (extends JDialog)
+- Credentials (static nested class)       Holds username, password,
+                                          createAccount.
+- LoginDialog(Frame parent)               Rounded undecorated login window with
+                                          banner, fields, errors, sign-in,
+                                          create-account and cancel buttons.
+- submit(boolean create)                  Marks approved and closes dialog.
+- prompt()                                Resets fields, shows modal dialog,
+                                          returns Credentials or null.
+- showError(String)                       Displays inline validation error.
+
+view.BookingDialog (extends JDialog)
+- Action enum                             UPDATE, DELETE.
+- Result (static nested class)            action, index (index in the user's
+                                          booking list), movieId, seats.
+- BookingDialog(Frame parent, List<String> labels, List<Integer> movieIds,
+                List<Integer> seats, List<Movie> movies)
+                                          Rounded modal dialog listing the
+                                          customer's bookings in a JList with
+                                          Update, Delete and Close buttons.
+- prompt()                                Selects first item, shows dialog and
+                                          returns Result or null on cancel.
+- updateSelected()                        Gets selected index, calls editChoice()
+                                          and returns an UPDATE Result.
+- editChoice(int index)                   Nested OK/Cancel form with a movie
+                                          JComboBox, seat JSpinner (1-10) and
+                                          live total label; returns
+                                          Object[]{movieId, seats} or null.
+- deleteSelected()                        Confirmation prompt; returns a
+                                          DELETE Result.
+
+view.Theme (utility / UI factory)
+- install()                               Installs UIManager colours and fonts.
+- paintRounded(Graphics, int, int, int, int, int, Color, Color)
+                                          Anti-aliased rounded rectangle.
+- paintField(Graphics, JTextComponent)    Rounded text field with focus glow.
+- heading(String) / subtitle(String) / caption(String)
+                                          Styled JLabel factories.
+- escape(String) / messageContent(String) HTML-safe dialog message content.
+- message(Component, String, String) / error(...)
+                                          Information / error dialogs.
+- confirm(Component, String, String)      Yes/No confirmation dialog.
+- seats(Component, String, double)        Book-tickets seat spinner dialog;
+                                          returns Integer seats or null.
+- movieForm(Component, String[])          Admin add/update movie form; returns
+                                          String[5] or null.
+- Nested components: Banner (gradient header), Card (rounded shadowed panel),
+  RoundButton (hover/focus styled JButton), RoundField (placeholder text
+  field), RoundPasswordField, Badge (pill label with setColors()).
+
+web/script.js (browser prototype)
+- $(id), parse(text), escapeHtml(text), money(amount), toast(text)
+- closeModal(), openModal(title, subtitle, bodyHtml, confirmText, action, danger)
+- bookDialog(m)                           Seat input 1-10, updates sold and
+                                          bookingRevenue (session only).
+- deleteDialog(m)                         Admin removes a movie from the array.
+- draw()                                  Search/sort/filter and render rows.
+- setRole(isAdmin)                        Switch customer/admin UI.
+- start(m), load(file)                    Parse movies.csv and initialise state.
+
+
+5. MVC ARCHITECTURE AND DATA FLOW
+---------------------------------
+MODEL
+  model/Movie.java and model/DataStore.java plus the CSV files in data/
+  (movies.csv, users.csv, bookings.csv). The model owns all persistent state,
+  validation-neutral data access (CSV read/write), and entity representation.
+  It contains no Swing or UI code.
+
+VIEW
+  view/CinemaView.java, view/LoginDialog.java, view/BookingDialog.java and
+  view/Theme.java. The view owns all Swing widgets, layout, colors, renderers
+  and input dialogs. Components are public so the controller can attach
+  listeners and call update methods, but the view never reads CSV files and
+  never changes model objects directly.
+
+CONTROLLER
+  controller/CinemaController.java (wired by Main.java). It is the only layer
+  that talks to both the model and the view: it loads data, authenticates
+  users, attaches action listeners to view buttons, validates user input,
+  performs searches/sorts, mutates the model, persists changes via DataStore,
+  and refreshes the view.
+
+Data flows:
+- Startup: Main -> CinemaController.start() -> DataStore.load() ->
+  LoginDialog.prompt() -> view.setRole(admin) -> show(data.movies).
+- Book tickets: view.book click -> controller.book() -> selected() reads view
+  table -> Theme.seats() asks for seats -> validates 1..10 -> adds String[] to
+  data.bookings -> data.saveBookings() writes bookings.csv -> show() refreshes
+  table and My bookings text.
+- Edit / cancel booking (customer): view.editBooking click ->
+  controller.editBooking() -> filters data.bookings by current user ->
+  BookingDialog.prompt() lets user pick a booking and either UPDATE (change
+  movie and seat count through a combo box + spinner, total recomputed) or
+  DELETE (confirmed cancellation) -> controller applies the change to the
+  String[] in data.bookings or removes it -> data.saveBookings() ->
+  show() refreshes My bookings.
+- Admin movie management: view.add / edit / delete click ->
+  controller.saveMovie(Movie) / delete() -> Theme.movieForm() or
+  Theme.confirm() -> validates fields -> adds/replaces/removes in
+  data.movies -> data.save() writes movies.csv -> show() refreshes table.
+- Search / sort: view.search / find / exact / byPrice / byDate click ->
+  controller.linearSearch() / binarySearch() / sort() -> insertionSort on a
+  copy of data.movies -> show(list) and view.setSortHint().
+- Role separation: setRole(boolean admin) hides Edit booking, Book tickets
+  and My bookings for admins and hides Add/Update/Delete movies for customers.
+
+Web prototype note:
+  web/index.html and web/style.css are the View, web/script.js acts as both
+  Controller and in-memory Model (movies array, sold, bookingRevenue), reading
+  movies.csv as its data source. It is session-only and is not persisted.
+
+
+6. FILES
+--------
+  README.txt                  Build/run instructions
+  DOCUMENTATION.txt           This non-functional documentation file
+  data/movies.csv             Movie catalogue (id,title,description,genre,date,price)
+  data/users.csv              Accounts (username,password,role)
+  data/bookings.csv           Bookings (user,movieId,seats,date,total)
+  swing/build.xml             Ant build file
+  swing/src/Main.java         Application entry point
+  swing/src/model/Movie.java              Model entity
+  swing/src/model/DataStore.java          Model CSV persistence and collections
+  swing/src/controller/CinemaController.java  Controller / business logic
+  swing/src/view/CinemaView.java          Main window
+  swing/src/view/LoginDialog.java         Sign-in / create account dialog
+  swing/src/view/BookingDialog.java       Update / delete booking dialog
+  swing/src/view/Theme.java               Shared UI theme, dialogs and widgets
+  web/index.html, web/style.css, web/script.js  Session-only browser prototype

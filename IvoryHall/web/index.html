@@ -1,0 +1,134 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>IvoryHall — Movie Tickets &amp; Showtimes</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <header class="marquee">
+    <div class="marquee-inner">
+      <div class="brand">
+        <h1>IVORYHALL</h1>
+        <p>Movie tickets &bull; Showtimes &bull; Bookings</p>
+      </div>
+      <div class="role-switch" role="group" aria-label="Choose role">
+        <button type="button" id="roleCustomer" class="active">Customer</button>
+        <button type="button" id="roleAdmin">Admin</button>
+      </div>
+    </div>
+  </header>
+
+  <main class="page">
+    <section class="hero card" aria-label="Overview">
+      <div class="hero-text">
+        <span class="eyebrow">WELCOME TO IVORYHALL</span>
+        <h2 id="welcome">Your next favourite film is waiting</h2>
+        <p id="stats"></p>
+      </div>
+      <div class="stat-row">
+        <div class="stat"><span id="statMovies">0</span><small>Movies</small></div>
+        <div class="stat"><span id="statSeats">0</span><small>Seats sold</small></div>
+        <div class="stat"><span id="statRevenue">Rs 0</span><small>Revenue</small></div>
+      </div>
+    </section>
+
+    <div id="picker" class="picker card" hidden>
+      <h3>Load the data file</h3>
+      <p>Choose <code>movies.csv</code> from the <code>data</code> folder:</p>
+      <input id="files" type="file" accept=".csv">
+    </div>
+
+    <div class="layout">
+      <aside class="sidebar">
+        <section class="card panel">
+          <div class="panel-head">
+            <h3>Find a movie</h3>
+            <p>Search titles, descriptions or dates</p>
+          </div>
+          <label class="field">
+            <span>Search</span>
+            <input id="search" type="search" placeholder="e.g. Night Market, Drama, 2027...">
+          </label>
+          <label class="field">
+            <span>Sort by</span>
+            <select id="sort">
+              <option value="title">Title (A – Z)</option>
+              <option value="price">Price (low to high)</option>
+              <option value="date">Date (soonest first)</option>
+            </select>
+          </label>
+          <div class="panel-actions">
+            <button type="button" id="clear" class="btn btn-outline">Clear filters</button>
+          </div>
+        </section>
+
+        <form id="form" class="card panel" hidden>
+          <div class="panel-head">
+            <h3>Add a movie</h3>
+            <p>New showtimes appear instantly in the list</p>
+          </div>
+          <label class="field"><span>Title</span><input name="title" placeholder="Movie title" required></label>
+          <label class="field"><span>Description</span><input name="description" placeholder="Short synopsis" required></label>
+          <label class="field"><span>Genre</span><input name="genre" placeholder="Drama, Comedy..." required></label>
+          <div class="field-row">
+            <label class="field"><span>Release date</span><input name="date" type="date" required></label>
+            <label class="field"><span>Price (Rs)</span><input name="price" type="number" min="0" placeholder="350" required></label>
+          </div>
+          <button type="submit" class="btn btn-primary full">Add movie</button>
+        </form>
+
+        <section id="guide" class="card panel guide">
+          <div class="panel-head">
+            <h3>Booking guide</h3>
+            <p>Three easy steps</p>
+          </div>
+          <ol>
+            <li>Search or sort the showtimes.</li>
+            <li>Pick a film from the list.</li>
+            <li>Choose 1-10 seats and confirm.</li>
+          </ol>
+        </section>
+      </aside>
+
+      <section class="card panel catalog">
+        <div class="panel-head catalog-head">
+          <div>
+            <h3>Now Showing</h3>
+            <p id="resultCount">0 movies</p>
+          </div>
+          <span class="accent-pill">IvoryHall Collection</span>
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr><th>Title</th><th>Description</th><th>Genre</th><th>Date</th><th>Price</th><th></th></tr>
+            </thead>
+            <tbody id="list"></tbody>
+          </table>
+        </div>
+      </section>
+    </div>
+  </main>
+
+  <footer class="footer">IvoryHall &bull; Ivory &amp; Crimson Edition &bull; Made for movie lovers</footer>
+
+  <div id="modal" class="overlay" hidden>
+    <div class="modal card" role="dialog" aria-modal="true" aria-labelledby="modalTitle">
+      <div class="panel-head">
+        <h3 id="modalTitle"></h3>
+        <p id="modalSubtitle"></p>
+      </div>
+      <div id="modalBody"></div>
+      <div class="modal-actions">
+        <button type="button" id="modalCancel" class="btn btn-outline">Cancel</button>
+        <button type="button" id="modalConfirm" class="btn btn-primary">Confirm</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="toast" class="toast" role="status" aria-live="polite" hidden></div>
+  <script src="script.js"></script>
+</body>
+</html>

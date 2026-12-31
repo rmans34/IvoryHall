@@ -1,0 +1,9 @@
+<project name="CineBook" default="run">
+  <target name="compile">
+    <mkdir dir="build"/>
+    <javac srcdir="src" destdir="build" includeantruntime="false"/>
+  </target>
+  <target name="run" depends="compile">
+    <java classname="Main" classpath="build" fork="true" dir="."/>
+  </target>
+</project>
